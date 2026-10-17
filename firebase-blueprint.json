@@ -1,0 +1,285 @@
+{
+  "entities": {
+    "Asset": {
+      "title": "Asset",
+      "description": "An IT asset (laptop or printer) managed by the system.",
+      "type": "object",
+      "properties": {
+        "itemName": { "type": "string" },
+        "category": { "type": "string" },
+        "deviceType": {
+          "type": "string",
+          "enum": ["Computer", "Printer", "Cellphone", "Toner Cartridge", "Charger", "Powerbank", "Camera", "Harddrive", "Mouse", "Keyboard", "Router", "Switch", "Amplifyer", "CCTV Equipment"],
+          "description": "The type of device."
+        },
+        "serialNumber": {
+          "type": "string",
+          "description": "Unique serial number of the device."
+        },
+        "imeiNumber": { "type": "string" },
+        "model": { "type": "string" },
+        "quantity": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Working", "Non-working"],
+          "description": "Current status of the device."
+        },
+        "location": {
+          "type": "string",
+          "description": "Unified location/department."
+        },
+        "region": { "type": "string" },
+        "site": { "type": "string" },
+        "department": { "type": "string" },
+        "assignedUser": { "type": "string" },
+        "phoneNumber": { "type": "string" },
+        "network": { "type": "string" },
+        "description": {
+          "type": "string",
+          "description": "Description of the device."
+        },
+        "assetNumber": {
+          "type": "string",
+          "description": "Asset number from the system."
+        },
+        "issuedAs": {
+          "type": "string",
+          "enum": ["New", "Preowned", "N/A"],
+          "description": "Whether the asset was issued as new or preowned."
+        },
+        "issuedDate": { "type": "string" },
+        "oneDriveStatus": {
+          "type": "string",
+          "enum": ["Logged In", "Not Logged In"],
+          "description": "OneDrive login status."
+        },
+        "esetStatus": {
+          "type": "string",
+          "enum": ["Active", "Inactive"],
+          "description": "ESET status."
+        },
+        "lastChecked": {
+          "type": "string",
+          "description": "Last checked date."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the asset was added."
+        }
+      },
+      "required": ["itemName", "deviceType", "status", "department"]
+    },
+    "GRN": {
+      "title": "GRN",
+      "description": "Goods Received Note record.",
+      "type": "object",
+      "properties": {
+        "supplier": { "type": "string" },
+        "orderNumber": { "type": "string" },
+        "department": { "type": "string" },
+        "receivedDate": { "type": "string" },
+        "receivedBy": { "type": "string" },
+        "receivedByName": { "type": "string" },
+        "notes": { "type": "string" },
+        "items": { "type": "array" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supplier", "department", "receivedDate", "items"]
+    },
+    "DeliveryNote": {
+      "title": "DeliveryNote",
+      "description": "Delivery Note record.",
+      "type": "object",
+      "properties": {
+        "recipient": { "type": "string" },
+        "fromDepartment": { "type": "string" },
+        "toDepartment": { "type": "string" },
+        "deliveryDate": { "type": "string" },
+        "deliveredBy": { "type": "string" },
+        "deliveredByName": { "type": "string" },
+        "notes": { "type": "string" },
+        "items": { "type": "array" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipient", "fromDepartment", "toDepartment", "deliveryDate", "items"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the system with specific roles.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Full name of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Admin", "User"],
+          "description": "Role of the user in the system."
+        }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "A consumable item tracked in inventory.",
+      "type": "object",
+      "properties": {
+        "itemName": { "type": "string" },
+        "category": { "type": "string" },
+        "totalStock": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemName", "category", "totalStock"]
+    },
+    "InventoryLocation": {
+      "title": "InventoryLocation",
+      "description": "Stock level of an item at a specific site.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "region": { "type": "string" },
+        "site": { "type": "string" },
+        "quantity": { "type": "number" }
+      },
+      "required": ["itemId", "region", "site", "quantity"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "A record of stock being added, removed, or transferred.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "itemName": { "type": "string" },
+        "movementType": { "type": "string", "enum": ["IN", "OUT", "TRANSFER"] },
+        "quantity": { "type": "number" },
+        "fromRegion": { "type": "string" },
+        "fromSite": { "type": "string" },
+        "toRegion": { "type": "string" },
+        "toSite": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "performedByName": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "itemName", "movementType", "quantity", "performedBy", "performedByName", "timestamp"]
+    },
+    "PreRegistration": {
+      "title": "PreRegistration",
+      "description": "An authorized email address for system access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["Admin", "User"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "A custom department added to the system.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    },
+    "CustomDeviceType": {
+      "title": "CustomDeviceType",
+      "description": "A custom device type added to the system.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category"]
+    },
+    "Signature": {
+      "title": "Signature",
+      "description": "User digital e-signature.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "signature": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "userEmail", "signature"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "System operational and change logs.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string" },
+        "details": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "performedByName": { "type": "string" },
+        "performedByEmail": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "documentId": { "type": "string" },
+        "documentType": { "type": "string" }
+      },
+      "required": ["action", "details", "performedBy", "performedByName", "performedByEmail", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Collection of system audit logs."
+    },
+    "/signatures/{userId}": {
+      "schema": "Signature",
+      "description": "User digital e-signature data."
+    },
+    "/departments/{departmentId}": {
+      "schema": "Department",
+      "description": "Collection of custom departments."
+    },
+    "/deviceTypes/{deviceTypeId}": {
+      "schema": "CustomDeviceType",
+      "description": "Collection of custom device types."
+    },
+    "/assets/{assetId}": {
+      "schema": "Asset",
+      "description": "Collection of IT assets."
+    },
+    "/grns/{grnId}": {
+      "schema": "GRN",
+      "description": "Collection of Goods Received Notes."
+    },
+    "/deliveryNotes/{dnId}": {
+      "schema": "DeliveryNote",
+      "description": "Collection of Delivery Notes."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of system users."
+    },
+    "/inventory/{itemId}": {
+      "schema": "InventoryItem",
+      "description": "Collection of consumable items."
+    },
+    "/inventoryLocations/{locationId}": {
+      "schema": "InventoryLocation",
+      "description": "Stock levels per site."
+    },
+    "/stockMovements/{movementId}": {
+      "schema": "StockMovement",
+      "description": "Audit trail of stock movements."
+    },
+    "/pre_registrations/{email}": {
+      "schema": "PreRegistration",
+      "description": "Authorized emails for system access."
+    }
+  }
+}

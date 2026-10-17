@@ -1,0 +1,395 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: assets
+    // Fields:
+    //   - itemName: string
+    //   - category: string
+    //   - deviceType: string
+    //   - serialNumber: string
+    //   - imeiNumber: string
+    //   - model: string
+    //   - quantity: number
+    //   - status: string
+    //   - location: string
+    //   - region: string
+    //   - site: string
+    //   - department: string
+    //   - assignedUser: string
+    //   - phoneNumber: string
+    //   - network: string
+    //   - description: string
+    //   - assetNumber: string
+    //   - issuedAs: string
+    //   - issuedDate: string
+    //   - oneDriveStatus: string
+    //   - esetStatus: string
+    //   - lastChecked: string
+    //   - createdAt: timestamp
+    //
+    // Collection: grns
+    // Fields:
+    //   - supplier: string
+    //   - orderNumber: string
+    //   - department: string
+    //   - receivedDate: string
+    //   - receivedBy: string (UID)
+    //   - receivedByName: string
+    //   - items: list of objects
+    //
+    // Collection: deliveryNotes
+    // Fields:
+    //   - recipient: string
+    //   - fromDepartment: string
+    //   - toDepartment: string
+    //   - deliveryDate: string
+    //   - deliveredBy: string (UID)
+    //   - deliveredByName: string
+    //   - items: list of objects
+    //
+    // Collection: users
+    // Fields:
+    //   - name: string
+    //   - email: string
+    //   - role: string (Admin, User)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isAuthenticated() && 
+        (
+          request.auth.token.email.lower() == "tapiwanigeldondo@gmail.com" ||
+          request.auth.token.firebase.sign_in_provider != 'password' || 
+          request.auth.token.email_verified == true ||
+          exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        );
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          request.auth.token.email.lower() == "tapiwanigeldondo@gmail.com" ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['Admin', 'Superadmin'])
+        );
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isSuperadmin() {
+      return isAuthenticated() &&
+        (
+          request.auth.token.email.lower() == "tapiwanigeldondo@gmail.com" ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'Superadmin')
+        );
+    }
+
+    function isValidSignature(data) {
+      return data.keys().hasAll(['userId', 'userName', 'userEmail', 'signature']) &&
+             data.keys().size() >= 4 && data.keys().size() <= 5 &&
+             data.userId is string && data.userId.size() < 128 &&
+             data.userName is string && data.userName.size() < 100 &&
+             data.userEmail is string && data.userEmail.size() < 100 &&
+             data.signature is string && data.signature.size() < 1000000 &&
+             (!('updatedAt' in data) || data.updatedAt is string || data.updatedAt is timestamp);
+    }
+
+    // Asset Validation
+    function isValidAsset(data) {
+      return data.keys().size() <= 23 &&
+             (!('itemName' in data) || data.itemName is string) &&
+             (!('deviceType' in data) || data.deviceType is string) &&
+             (!('status' in data) || data.status is string) &&
+             (!('location' in data) || data.location is string) &&
+             (!('category' in data) || data.category is string) &&
+             (!('region' in data) || data.region is string) &&
+             (!('site' in data) || data.site is string) &&
+             (!('department' in data) || data.department is string) &&
+             (!('serialNumber' in data) || data.serialNumber is string) &&
+             (!('imeiNumber' in data) || data.imeiNumber is string) &&
+             (!('model' in data) || data.model is string) &&
+             (!('quantity' in data) || data.quantity is number) &&
+             (!('assignedUser' in data) || data.assignedUser is string) &&
+             (!('phoneNumber' in data) || data.phoneNumber is string) &&
+             (!('network' in data) || data.network is string) &&
+             (!('description' in data) || data.description is string) &&
+             (!('assetNumber' in data) || data.assetNumber is string) &&
+             (!('issuedAs' in data) || data.issuedAs is string) &&
+             (!('issuedDate' in data) || data.issuedDate is string) &&
+             (!('oneDriveStatus' in data) || data.oneDriveStatus is string) &&
+             (!('esetStatus' in data) || data.esetStatus is string) &&
+             (!('lastChecked' in data) || data.lastChecked is string) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    // User Validation
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role']) &&
+             data.keys().size() >= 3 && data.keys().size() <= 7 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") && data.email.size() < 100 &&
+             data.role in ['Superadmin', 'Admin', 'User'] &&
+             (!('activatedAt' in data) || data.activatedAt is string || data.activatedAt is timestamp) &&
+             (!('createdAt' in data) || data.createdAt is string || data.createdAt is timestamp) &&
+             (!('createdBy' in data) || data.createdBy is string) &&
+             (!('uid' in data) || data.uid is string);
+    }
+
+    // Inventory Validation
+    function isValidInventoryItem(data) {
+      return data.itemName is string && data.itemName.size() > 0 && data.itemName.size() < 200 &&
+             data.category is string && data.category.size() < 100 &&
+             data.totalStock is number && data.totalStock >= 0;
+    }
+
+    function isValidInventoryLocation(data) {
+      return data.itemId is string && data.itemId.size() < 100 &&
+             data.region is string && data.region.size() < 100 &&
+             data.site is string && data.site.size() < 100 &&
+             data.quantity is number && data.quantity >= 0;
+    }
+
+    function isValidStockMovement(data) {
+      return data.keys().hasAll(['itemId', 'itemName', 'movementType', 'quantity', 'performedBy', 'performedByName']) &&
+             data.keys().size() >= 6 && data.keys().size() <= 15 &&
+             data.itemId is string &&
+             data.itemName is string &&
+             data.movementType in ['IN', 'OUT', 'TRANSFER'] &&
+             data.quantity is number &&
+             data.performedBy is string &&
+             data.performedByName is string &&
+             (!('fromRegion' in data) || data.fromRegion is string) &&
+             (!('fromSite' in data) || data.fromSite is string) &&
+             (!('toRegion' in data) || data.toRegion is string) &&
+             (!('toSite' in data) || data.toSite is string) &&
+             (!('documentId' in data) || data.documentId is string) &&
+             (!('documentType' in data) || data.documentType in ['GRN', 'DN']) &&
+             (!('documentReference' in data) || data.documentReference is string) &&
+             (!('notes' in data) || data.notes is string) &&
+             (!('timestamp' in data) || data.timestamp is timestamp);
+    }
+
+    function isValidGRN(data) {
+      return data.keys().hasAll(['supplier', 'department', 'receivedDate', 'receivedBy', 'receivedByName', 'items']) &&
+             data.keys().size() >= 6 && data.keys().size() <= 23 &&
+             data.supplier is string &&
+             (!('orderNumber' in data) || data.orderNumber is string) &&
+             data.department is string &&
+             data.receivedDate is string &&
+             data.receivedBy is string &&
+             data.receivedByName is string &&
+             data.items is list && data.items.size() > 0 &&
+             (!('deliveryRegion' in data) || data.deliveryRegion is string) &&
+             (!('deliverySite' in data) || data.deliverySite is string) &&
+             (!('notes' in data) || data.notes is string) &&
+             (!('timestamp' in data) || data.timestamp is timestamp) &&
+             (!('receivedBySignature' in data) || data.receivedBySignature is string) &&
+             (!('authorisedBySignature' in data) || data.authorisedBySignature is string) &&
+             (!('authorisedBy' in data) || data.authorisedBy is string) &&
+             (!('authorisedByName' in data) || data.authorisedByName is string) &&
+             (!('signatureBase64' in data) || data.signatureBase64 is string) &&
+             (!('signedByName' in data) || data.signedByName is string) &&
+             (!('signedByEmail' in data) || data.signedByEmail is string) &&
+             (!('signedAt' in data) || data.signedAt is string) &&
+             (!('deleted' in data) || data.deleted is bool) &&
+             (!('deletedAt' in data) || data.deletedAt is string) &&
+             (!('deletedBy' in data) || data.deletedBy is string) &&
+             (!('deletedByName' in data) || data.deletedByName is string);
+    }
+
+    function isValidDeliveryNote(data) {
+      return data.keys().hasAll(['recipient', 'fromDepartment', 'toDepartment', 'deliveredBy', 'deliveredByName', 'items']) &&
+             data.keys().size() >= 6 && data.keys().size() <= 25 &&
+             data.recipient is string &&
+             data.fromDepartment is string &&
+             data.toDepartment is string &&
+             data.deliveredBy is string &&
+             data.deliveredByName is string &&
+             data.items is list && data.items.size() > 0 &&
+             (!('fromRegion' in data) || data.fromRegion is string) &&
+             (!('fromSite' in data) || data.fromSite is string) &&
+             (!('toRegion' in data) || data.toRegion is string) &&
+             (!('toSite' in data) || data.toSite is string) &&
+             (!('notes' in data) || data.notes is string) &&
+             (!('regNumber' in data) || data.regNumber is string) &&
+             (!('timestamp' in data) || data.timestamp is timestamp) &&
+             (!('deliveredBySignature' in data) || data.deliveredBySignature is string) &&
+             (!('recipientSignature' in data) || data.recipientSignature is string) &&
+             (!('recipientSignedByName' in data) || data.recipientSignedByName is string) &&
+             (!('recipientSignedDate' in data) || data.recipientSignedDate is string) &&
+             (!('signatureBase64' in data) || data.signatureBase64 is string) &&
+             (!('signedByName' in data) || data.signedByName is string) &&
+             (!('signedByEmail' in data) || data.signedByEmail is string) &&
+             (!('signedAt' in data) || data.signedAt is string) &&
+             (!('deleted' in data) || data.deleted is bool) &&
+             (!('deletedAt' in data) || data.deletedAt is string) &&
+             (!('deletedBy' in data) || data.deletedBy is string) &&
+             (!('deletedByName' in data) || data.deletedByName is string);
+    }
+
+    function isValidSetting(data) {
+      return data.keys().size() <= 1 &&
+             (!('seeded' in data) || data.seeded is bool);
+    }
+
+    function isValidDepartment(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100;
+    }
+
+    function isValidDeviceType(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.category is string && data.category.size() > 0 && data.category.size() < 100;
+    }
+
+    // Rules for Settings
+    match /settings/{settingId} {
+      allow read: if isVerified();
+      allow create, update: if isVerified() && isValidSetting(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Rules for Departments
+    match /departments/{departmentId} {
+      allow read: if isVerified();
+      allow create, update: if isVerified() && isValidDepartment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Rules for Device Types
+    match /deviceTypes/{deviceTypeId} {
+      allow read: if isVerified();
+      allow create, update: if isVerified() && isValidDeviceType(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Rules for Assets
+    match /assets/{assetId} {
+      allow read: if isVerified();
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (isVerified() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+      allow delete: if isAdmin();
+    }
+
+    // Rules for GRNs
+    match /grns/{grnId} {
+      allow get, list: if isVerified();
+      allow create: if isAdmin();
+      allow update: if isVerified() && (
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['receivedBySignature', 'authorisedBySignature', 'authorisedBy', 'authorisedByName', 'signatureBase64', 'signedByName', 'signedByEmail', 'signedAt', 'deleted', 'deletedAt', 'deletedBy', 'deletedByName'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Rules for Delivery Notes
+    match /deliveryNotes/{dnId} {
+      allow get, list: if isVerified();
+      allow create: if isAdmin();
+      allow update: if isVerified() && (
+        isAdmin() ||
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deliveredBySignature', 'recipientSignature', 'recipientSignedByName', 'recipientSignedDate', 'signatureBase64', 'signedByName', 'signedByEmail', 'signedAt', 'regNumber', 'deleted', 'deletedAt', 'deletedBy', 'deletedByName'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Rules for Signatures
+    match /signatures/{userId} {
+      allow get: if isAuthenticated() && (request.auth.uid == userId || isSuperadmin());
+      allow list: if isSuperadmin();
+      allow create, update: if isAuthenticated() && (request.auth.uid == userId || isSuperadmin()) && isValidSignature(request.resource.data);
+      allow delete: if isAuthenticated() && (request.auth.uid == userId || isSuperadmin());
+    }
+
+    // Rules for Users
+    match /users/{userId} {
+      // Only admins can list all users. Regular users can only read their own profile.
+      allow list: if isAdmin();
+      allow get: if isVerified() && (isOwner(userId) || isAdmin());
+      
+      // On creation:
+      // 1. Admins can create any user profile (pre-registration).
+      // 2. Users can ONLY create their own profile IF they are the hardcoded admin
+      //    OR if their email is already pre-registered in the system.
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (
+        isAdmin() || 
+        (isOwner(userId) && request.auth.token.email != null && (
+          request.auth.token.email.lower() == "tapiwanigeldondo@gmail.com" ||
+          exists(/databases/$(database)/documents/pre_registrations/$(request.auth.token.email.lower()))
+        ))
+      );
+      
+      // On update:
+      // 1. Admins/Superadmins can update anything EXCEPT they cannot demote (change role of) a Superadmin
+      // 2. Users can update their own profile but CANNOT change their role.
+      allow update: if isAuthenticated() && (
+        (isAdmin() && 
+         (!('role' in resource.data) || resource.data.role != 'Superadmin' || request.resource.data.role == 'Superadmin') &&
+         isValidUser(request.resource.data)) || 
+        (isOwner(userId) && isVerified() && 
+         request.resource.data.role == resource.data.role && 
+         isValidUser(request.resource.data))
+      );
+      
+      allow delete: if isAdmin() && 
+        (!('role' in resource.data) || resource.data.role != 'Superadmin');
+    }
+
+    // Rules for Inventory
+    match /inventory/{itemId} {
+      allow get, list: if isVerified();
+      allow create, update: if isAdmin() && isValidInventoryItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /inventoryLocations/{locationId} {
+      allow get, list: if isVerified();
+      allow create, update: if isAdmin() && isValidInventoryLocation(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /stockMovements/{movementId} {
+      allow get, list: if isVerified();
+      allow create: if isAdmin();
+      allow delete: if isAdmin() || isVerified();
+      allow update: if false;
+    }
+
+    // Rules for Pre-registrations
+    match /pre_registrations/{email} {
+      allow read, delete: if isAuthenticated() && request.auth.token.email != null && request.auth.token.email.lower() == email.lower();
+      allow read, write: if isAdmin();
+    }
+
+    // Rules for Audit Logs
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'details', 'performedBy', 'performedByName', 'performedByEmail']) &&
+             data.keys().size() >= 5 && data.keys().size() <= 8 &&
+             data.action is string &&
+             data.details is string &&
+             data.performedBy == request.auth.uid &&
+             data.performedByName is string &&
+             data.performedByEmail is string &&
+             (!('documentId' in data) || data.documentId is string) &&
+             (!('documentType' in data) || data.documentType is string) &&
+             (!('timestamp' in data) || data.timestamp is timestamp || data.timestamp is string);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isVerified() && isValidAuditLog(request.resource.data);
+      allow update, delete: if false;
+    }
+  }
+}
